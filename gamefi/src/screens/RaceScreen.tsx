@@ -2,7 +2,8 @@ import * as React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAppStore, Car } from '../store/useAppStore'
 import { Zap, Shield, Cpu, Timer, Flag, Award, Gauge, Navigation, Car as CarIcon } from 'lucide-react'
-import { cn } from '../lib/utils'
+import { cn, getCarImageUrl } from '../lib/utils'
+import { ThreeDRaceView } from './ThreeDRaceView'
 
 export const RaceScreen = ({
     car,
@@ -11,8 +12,6 @@ export const RaceScreen = ({
     car: Car,
     onChangeCar: () => void
 }) => {
-    const canvasRef = React.useRef<HTMLCanvasElement>(null)
-    const imageRefs = React.useRef<Record<string, HTMLImageElement>>({})
     const [gameState, setGameState] = React.useState<'idle' | 'countdown' | 'racing' | 'finished'>('idle')
     const [countdown, setCountdown] = React.useState(3)
     const [raceDistance, setRaceDistance] = React.useState(0) // in Meters
@@ -22,17 +21,7 @@ export const RaceScreen = ({
 
     const RACE_DURATION = (totalDistance / 2500) * 12000 // Scale duration with distance
     const startTimeRef = React.useRef<number>(0)
-
-    // Preload Images
-    React.useEffect(() => {
-        const carImage = new Image()
-        carImage.src = getCarImageUrl(car.brand)
-        imageRefs.current['player'] = carImage
-
-        const rivalImage = new Image()
-        rivalImage.src = getCarImageUrl('Lamborghini') // Static rival for now
-        imageRefs.current['rival'] = rivalImage
-    }, [car])
+    const [progress, setProgress] = React.useState(0)
 
     React.useEffect(() => {
         if (gameState === 'countdown') {
@@ -54,63 +43,22 @@ export const RaceScreen = ({
     React.useEffect(() => {
         if (gameState !== 'racing') return
 
-        const canvas = canvasRef.current
-        if (!canvas) return
-        const ctx = canvas.getContext('2d')
-        if (!ctx) return
-
         let animationFrameId: number
 
         const render = () => {
             const elapsed = Date.now() - startTimeRef.current
-            const progress = Math.min(elapsed / RACE_DURATION, 1)
-            const currentMeters = Math.floor(progress * totalDistance)
+            const currentProgress = Math.min(elapsed / RACE_DURATION, 1)
+            setProgress(currentProgress)
+
+            const currentMeters = Math.floor(currentProgress * totalDistance)
             setRaceDistance(currentMeters)
 
-            // Clear Canvas
-            ctx.clearRect(0, 0, canvas.width, canvas.height)
-
-            // Vertical Track Background (Animated Offset)
-            const offset = (elapsed * 0.8) % 80
-            drawVerticalTrack(ctx, canvas, offset)
-
-            // Vertical Positions
-            // Track is vertical, so we move along Y axis. 0 is start (bottom), canvas.height is end (top)?
-            // Actually easier to draw top-down: Y increasing is moving "down" the screen, but conceptually moving "up" the track.
-            // Let's have the car stay central-ish and the track move, but we'll draw them moving up.
-
-            const trackPadding = 100
-            const trackWidth = canvas.width - (trackPadding * 2)
-
-            // Players move "Up" (Y decreases)
-            const playerX = canvas.width / 2 - 40
-            const rivalX = canvas.width / 2 + 40
-
-            const playerY = canvas.height - 150 - (progress * (canvas.height - 200))
-            const rivalProgress = Math.min(progress * (0.92 + Math.random() * 0.16), 1)
-            const rivalY = canvas.height - 150 - (rivalProgress * (canvas.height - 200))
-
-            // Draw Finish Line (conceptually at the top)
-            if (progress > 0.8) {
-                ctx.strokeStyle = '#00f2ff'
-                ctx.lineWidth = 10
-                ctx.setLineDash([20, 10])
-                ctx.beginPath()
-                ctx.moveTo(trackPadding, 50)
-                ctx.lineTo(canvas.width - trackPadding, 50)
-                ctx.stroke()
-                ctx.setLineDash([])
-            }
-
-            // Draw Cars using Images
-            drawCarImage(ctx, playerX, playerY, 'player', car.name, '#00f2ff')
-            drawCarImage(ctx, rivalX, rivalY, 'rival', 'Cyber Rival', '#ff00cc')
-
-            if (progress >= 1) {
+            if (currentProgress >= 1) {
                 setGameState('finished')
-                const winner = rivalProgress < progress ? car.name : 'Cyber Rival'
-                setResults({ winner, position: rivalProgress < progress ? 1 : 2 })
-                if (winner === car.name) updateBalance(500)
+                const rivalWon = Math.random() > 0.6
+                const winner = rivalWon ? 'Cyber Rival' : car.name
+                setResults({ winner, position: rivalWon ? 2 : 1 })
+                if (!rivalWon) updateBalance(500)
                 return
             }
 
@@ -119,67 +67,7 @@ export const RaceScreen = ({
 
         render()
         return () => cancelAnimationFrame(animationFrameId)
-    }, [gameState, car, updateBalance])
-
-    const drawVerticalTrack = (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, offset: number) => {
-        const trackPadding = 100
-        // Asphalt
-        ctx.fillStyle = '#0a0a0b'
-        ctx.fillRect(trackPadding, 0, canvas.width - (trackPadding * 2), canvas.height)
-
-        // Side Borders
-        ctx.strokeStyle = 'rgba(0, 242, 255, 0.3)'
-        ctx.lineWidth = 4
-        ctx.beginPath()
-        ctx.moveTo(trackPadding, 0)
-        ctx.lineTo(trackPadding, canvas.height)
-        ctx.stroke()
-        ctx.beginPath()
-        ctx.moveTo(canvas.width - trackPadding, 0)
-        ctx.lineTo(canvas.width - trackPadding, canvas.height)
-        ctx.stroke()
-
-        // Dashed Center Line
-        ctx.strokeStyle = 'white'
-        ctx.lineWidth = 2
-        ctx.setLineDash([40, 40])
-        ctx.lineDashOffset = -offset
-        ctx.beginPath()
-        ctx.moveTo(canvas.width / 2, 0)
-        ctx.lineTo(canvas.width / 2, canvas.height)
-        ctx.stroke()
-        ctx.setLineDash([])
-    }
-
-    const drawCarImage = (ctx: CanvasRenderingContext2D, x: number, y: number, key: string, name: string, color: string) => {
-        const img = imageRefs.current[key]
-        // Check if image is loaded AND not broken (naturalWidth > 0)
-        if (img && img.complete && img.naturalWidth > 0) {
-            // Draw Glow
-            ctx.shadowBlur = 20
-            ctx.shadowColor = color
-            ctx.drawImage(img, x, y, 60, 100) // Vertical orientation
-            ctx.shadowBlur = 0
-        } else {
-            // Fallback: Professional silhouette / box
-            ctx.fillStyle = color
-            ctx.globalAlpha = 0.2
-            ctx.fillRect(x - 5, y - 5, 70, 110)
-            ctx.globalAlpha = 1.0
-            ctx.fillRect(x, y, 60, 100)
-
-            // Add a small "Loading" or "Error" indicator
-            ctx.fillStyle = 'white'
-            ctx.font = '6px Space Grotesk'
-            ctx.fillText('ASSET LOADING...', x + 30, y + 50)
-        }
-
-        // Name Tag
-        ctx.fillStyle = 'white'
-        ctx.font = '8px Space Grotesk'
-        ctx.textAlign = 'center'
-        ctx.fillText(name.toUpperCase(), x + 30, y - 10)
-    }
+    }, [gameState, car, updateBalance, RACE_DURATION, totalDistance])
 
     return (
         <div className="min-h-screen pt-32 pb-20 px-6 bg-[#050505] text-white overflow-hidden">
@@ -238,11 +126,11 @@ export const RaceScreen = ({
                 )}
 
                 <div className="relative w-full max-w-4xl h-[700px] rounded-3xl overflow-hidden border border-white/10 shadow-[0_0_100px_rgba(0,0,0,0.5)]">
-                    <canvas
-                        ref={canvasRef}
-                        width={800}
-                        height={700}
-                        className="w-full h-full object-cover"
+                    <ThreeDRaceView
+                        playerCar={car}
+                        rivalCar={{ brand: 'Lamborghini', name: 'Cyber Rival' }}
+                        progress={progress}
+                        gameState={gameState}
                     />
 
                     <AnimatePresence>
@@ -314,15 +202,3 @@ const HUDCard = ({ icon, label, value, sub, active }: { icon: any, label: string
     </div>
 )
 
-const getCarImageUrl = (brand: string) => {
-    const brandImages: Record<string, string> = {
-        'Lamborghini': 'https://images.unsplash.com/photo-1544636331-e268592033c2?q=80&w=1974&auto=format&fit=crop',
-        'BMW': 'https://images.unsplash.com/photo-1555215695-3004980ad54e?q=80&w=2070&auto=format&fit=crop',
-        'Lexus': 'https://images.unsplash.com/photo-1514316454349-750a7fd3da3a?q=80&w=1974&auto=format&fit=crop',
-        'Toyota': 'https://images.unsplash.com/photo-1580273916550-e323be2ae537?q=80&w=1964&auto=format&fit=crop',
-        'Beast': 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?q=80&w=2070&auto=format&fit=crop',
-        'Ferrari': 'https://images.unsplash.com/photo-1592198084033-aade902d1aae?q=80&w=1974&auto=format&fit=crop',
-        'Dodge': 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2083&auto=format&fit=crop',
-    }
-    return brandImages[brand] || 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2083&auto=format&fit=crop'
-}

@@ -2,7 +2,7 @@ import * as React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAppStore, Car } from '../store/useAppStore'
 import { Plus, Zap, Gauge, Crosshair, Cpu, Check, ShoppingCart, Info, TrendingUp } from 'lucide-react'
-import { cn } from '../lib/utils'
+import { cn, getCarImageUrl } from '../lib/utils'
 
 export const Garage = ({ onRace }: { onRace: (car: Car) => void }) => {
     const { cars, balance, addCar } = useAppStore()
@@ -183,20 +183,3 @@ const StatLine = ({ icon, label, value, color }: { icon: any, label: string, val
     </div>
 )
 
-// Helper to map brands to actual high-end car images
-const getCarImageUrl = (brand: string) => {
-    const brandImages: Record<string, string> = {
-        'Lamborghini': 'https://images.unsplash.com/photo-1544636331-e268592033c2?q=80&w=1974&auto=format&fit=crop',
-        'BMW': 'https://images.unsplash.com/photo-1555215695-3004980ad54e?q=80&w=2070&auto=format&fit=crop',
-        'Lexus': 'https://images.unsplash.com/photo-1514316454349-750a7fd3da3a?q=80&w=1974&auto=format&fit=crop',
-        'Toyota': 'https://images.unsplash.com/photo-1580273916550-e323be2ae537?q=80&w=1964&auto=format&fit=crop',
-        'Beast': 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?q=80&w=2070&auto=format&fit=crop', // SUV
-        'Ferrari': 'https://images.unsplash.com/photo-1592198084033-aade902d1aae?q=80&w=1974&auto=format&fit=crop',
-        'Nissan': 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?q=80&w=2070&auto=format&fit=crop',
-        'Porsche': 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=2070&auto=format&fit=crop',
-        'Audi': 'https://images.unsplash.com/photo-1606148632349-54319b3eaa91?q=80&w=2070&auto=format&fit=crop',
-        'McLaren': 'https://images.unsplash.com/photo-1542282088-fe8426682b8f?q=80&w=1974&auto=format&fit=crop',
-        'Dodge': 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2083&auto=format&fit=crop',
-    }
-    return brandImages[brand] || 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2083&auto=format&fit=crop'
-}

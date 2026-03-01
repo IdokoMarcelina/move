@@ -1,0 +1,13 @@
+[package]
+name = "one_race"
+version = "0.0.1"
+
+[dependencies]
+Sui = { git = "https://github.com/one-chain-labs/onechain.git", subdir = "crates/sui-framework/packages/sui-framework", rev = "main" }
+One = { git = "https://github.com/one-chain-labs/onechain.git", subdir = "crates/sui-framework/packages/one-framework", rev = "main" }
+
+[addresses]
+one_race = "0x0"
+std = "0x1"
+sui = "0x2"
+one = "0x3"
